@@ -209,7 +209,7 @@ static void bus_disconnected(IBusBus *bus, gpointer user_data) {
 
 int main(int argc, char **argv) {
     if (argc == 2 && g_str_equal(argv[1], "--version")) {
-        g_print("RasmKey IBus 0.1.1\n");
+        g_print("RasmKey IBus 0.1.2\n");
         return 0;
     }
     ibus_init();

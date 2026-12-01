@@ -54,7 +54,7 @@ plutil -replace 0.BundleIsRelocatable -bool NO "$components"
 installer="$archive_dir/RasmKey-macOS-$(uname -m).pkg"
 set -- --root "$installer_root" --component-plist "$components" \
     --scripts platforms/macos/installer-scripts --install-location / \
-    --identifier io.github.ukkasyahahmad.rasmkey.installer --version 0.1.1
+    --identifier io.github.ukkasyahahmad.rasmkey.installer --version 0.1.2
 if [[ -n "$installer_identity" ]]; then
     set -- --sign "$installer_identity" "$@"
 fi

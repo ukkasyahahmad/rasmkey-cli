@@ -22,7 +22,7 @@ install -m 0644 simulator/index.html "$stage/usr/share/rasmkey/simulator.html"
 install -m 0644 LICENSE "$stage/usr/share/doc/rasmkey/copyright"
 cat > "$stage/DEBIAN/control" <<CONTROL
 Package: rasmkey
-Version: 0.1.1
+Version: 0.1.2
 Section: utils
 Priority: optional
 Architecture: $arch
@@ -32,4 +32,4 @@ Description: Phonetic Arabic input method for IBus
  Types standard Arabic on a Latin QWERTY keyboard.
 CONTROL
 "$stage/usr/libexec/rasmkey-ibus" --version
-dpkg-deb --root-owner-group --build "$stage" "dist/linux/rasmkey_0.1.1_${arch}.deb"
+dpkg-deb --root-owner-group --build "$stage" "dist/linux/rasmkey_0.1.2_${arch}.deb"

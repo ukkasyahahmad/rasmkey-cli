@@ -67,7 +67,7 @@ CI builds use ad-hoc application signing, so Gatekeeper may block the preview. N
 
 ### Linux
 
-Install the downloaded package with `sudo apt install ./rasmkey_0.1.1_amd64.deb` on x64 or use the matching arm64 file. Sign out and back in so IBus discovers the component. Add **RasmKey** under Arabic in **Settings → Keyboard → Input Sources**.
+Install the downloaded package with `sudo apt install ./rasmkey_0.1.2_amd64.deb` on x64 or use the matching arm64 file. Sign out and back in so IBus discovers the component. Add **RasmKey** under Arabic in **Settings → Keyboard → Input Sources**.
 
 ### Windows
 

@@ -18,6 +18,7 @@ p{margin:0;line-height:1.5}
 .panel{background:#123a38;color:white;border-radius:19px;padding:20px 24px;display:grid;grid-template-columns:minmax(0,1fr) minmax(115px,25%);gap:20px}
 h2,.caption{font-size:.9rem;font-weight:600;margin:0}
 .sample{font-family:serif;font-size:clamp(40px,6vw,59px);margin:10px 0 0;min-height:76px;max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.sample{line-height:1.65}
 .sample:empty:before{content:'سلام';color:#8aa8a2;opacity:.75}
 .readout{border-inline-start:1px solid #57736d;padding-inline-start:18px;display:grid;align-content:start;gap:7px}
 #glyph{font:32px serif;color:#d6f1a8}
@@ -31,9 +32,23 @@ button:focus-visible,a:focus-visible{outline:3px solid #447f08;outline-offset:2p
 .key{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#fffef9;border:1px solid #b6c5b9;border-bottom:3px solid #a4b3a7;border-radius:8px;height:clamp(48px,6.3vw,64px);width:9%;padding:0;touch-action:manipulation}
 .key:hover{background:#eef4df}
 .legend{font:600 .75rem ui-monospace,monospace;color:#4d6660}
-.symbol{font:1.55rem/1.1 serif}
+.symbol{font:1.55rem/1.25 serif}
+.row .key:not(.control){height:auto;min-height:82px;justify-content:flex-start;padding:5px 1px;gap:0}
+.variants{display:flex;flex-wrap:wrap;justify-content:center;gap:0 3px}
+.variant{display:inline-flex;align-items:center;white-space:nowrap;border-radius:3px;line-height:1.4}
+.variant small{font:600 .7rem ui-monospace,monospace}
+.variant bdi{font:1.18rem/1.5 "Geeza Pro",serif}
+.variant.active{background:#123a38;color:white}
+.guide{color:#435d54;font-size:.89rem;margin:0 0 8px}
+@media(max-width:600px){.variants{flex-direction:column}.row .key:not(.control){min-height:97px}.variant bdi{font-size:1rem}}
 .control{width:auto;flex:1;background:#f0f3ea;font-size:.87rem;font-weight:600;height:42px}
 .space{flex:3}
+.harakat{margin:16px 0}
+.harakat p{margin:3px 0 8px;color:#4d6660;font-size:.9rem}
+.mark-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:5px}
+.mark-list .key{width:100%;height:auto;padding:5px 2px 8px;gap:0}
+.mark-example{font-family:"Geeza Pro","Traditional Arabic",serif;font-size:2rem;line-height:1.65}
+.mark-name{font-size:.82rem;font-weight:600}
 .key.on,.key.last{background:#daf3aa;border-color:#577b44;color:#123a38}
 .key.on{box-shadow:inset 0 0 0 2px #477244}
 .key[aria-disabled=true]{opacity:.45}
@@ -45,7 +60,11 @@ footer{padding-block:14px 25px;font-size:.88rem;color:#52675e;line-height:1.5}
 <section class="intro"><h1>RasmKey Sim</h1><p>Klik tombol atau ketik dengan keyboard. Coba <strong>S L A M</strong> untuk menulis <span lang="ar">سلام</span>.</p></section>
 <section class="panel" aria-label="Hasil simulasi"><div><h2>Teks Arab</h2><div id="result" class="sample" dir="rtl" lang="ar" aria-live="polite"></div></div>
 <div class="readout" role="status"><span class="caption">Tombol terakhir</span><span id="chord">—</span><span lang="ar" id="glyph"></span></div></section>
+<section class="harakat" aria-labelledby="mark-heading"><h2 id="mark-heading">Harakat &amp; tanwin</h2>
+<p>Contoh ditampilkan pada huruf ب. Ketik huruf, lalu pilih tanda untuk menambahkannya.</p>
+<div class="mark-list" id="marks"></div></section>
 <div class="tools"><h2>Keyboard QWERTY</h2><button id="clear" type="button">Kosongkan teks</button></div>
+<p class="guide"><strong>⇧</strong> Shift · <strong>⌥</strong> Option / AltGr. Huruf besar di tengah tombol adalah hasil tanpa pengubah. Harakat dicontohkan pada ب.</p>
 <section class="board" aria-label="Keyboard RasmKey" id="board" tabindex="-1"></section>
 </main><footer>Gunakan Shift untuk huruf tambahan dan harakat. Gunakan Option (Mac) atau AltGr untuk tanwin. Di layar, klik pengubah lalu klik hurufnya.</footer>
 <script>
@@ -55,6 +74,8 @@ Object.assign(base,{',':'،',';':'؛','/':'/'});
 const shifted = {...base,a:'َ',c:'ض',d:'ذ',e:'ّ',h:'ح',i:'ِ',k:'خ',o:'ْ',p:'ظ',s:'ش',t:'ث',u:'ُ',x:'أ',y:'ى',',':'<',';':':','/':'؟'};
 const alternate = {a:'ً',i:'ٍ',u:'ٌ',x:'آ'};
 const controls = {Shift:'Shift',Alt:'Option / AltGr',Space:'Spasi',Backspace:'Hapus'};
+const markNames = {'َ':'Fathah','ِ':'Kasrah','ُ':'Dammah','ّ':'Tasydid','ْ':'Sukun','ً':'Fathatain','ٍ':'Kasratain','ٌ':'Dammatain'};
+const markButtons = new Map();
 const keys = new Map();
 const down = new Set();
 const letters = [];
@@ -68,30 +89,32 @@ function layer() {
 function mapping(key,mode) {
   return (mode === 'Alt' ? alternate : mode === 'Shift' ? shifted : base)[key];
 }
-function label(value) { return /[\u064b-\u0652]/u.test(value) ? '◌'+value : value; }
+function label(value) { return markNames[value] ? 'ب'+value : value; }
 function paint() {
   const mode = layer();
+  const lastValue = mapping(last[0],last[1]);
+  for (const [mark,button] of markButtons) button.classList.toggle('last',mark === lastValue);
   for (const [key,button] of keys) {
-    const value = mapping(key,mode);
     if (!controls[key]) {
-      button.lastChild.textContent = value ? label(value) : '–';
-      button.setAttribute('aria-label',key.toUpperCase()+' · '+(value ? label(value) : 'Tidak dipetakan'));
-      button.setAttribute('aria-disabled',String(!value));
+      button.setAttribute('aria-disabled',String(!mapping(key,mode)));
+      for (const badge of button.querySelectorAll('.variant')) {
+        const selected = mode || (last.includes(key) ? last[1] : '');
+        badge.classList.toggle('active',badge.dataset.layer === selected);
+      }
     }
     if (key === 'Shift' || key === 'Alt') button.setAttribute('aria-pressed',String(mode === key));
     button.classList.toggle('on',down.has(key) || mode === key);
     button.classList.toggle('last',last.includes(key));
   }
 }
-function enter(key) {
-  const mode = layer();
+function enter(key,mode = layer()) {
   const value = mapping(key,mode);
   if (!controls[key] && !value) return;
   const previous = letters.at(-1);
   if (key === 'Backspace') {
     if (previous?.marks.length) previous.marks.pop();
     else letters.pop();
-  } else if (value && /[\u064b-\u0652]/u.test(value)) {
+  } else if (markNames[value]) {
     if (previous && /[\u0621-\u064a]/u.test(previous.char) && !previous.marks.includes(value)) {
       if (value !== 'ّ') previous.marks = previous.marks.filter(mark => mark === 'ّ');
       previous.marks.push(value);
@@ -123,7 +146,29 @@ for (const row of ['qwertyuiop','asdfghjkl;','zxcvbnm,/',['Shift','Alt','Space',
       const latin = document.createElement('span'), arabic = document.createElement('span');
       latin.className = 'legend'; latin.textContent = key.toUpperCase();
       arabic.className = 'symbol'; arabic.lang = 'ar';
+      arabic.textContent = base[key];
       button.append(latin,arabic);
+      const variants = document.createElement('span');
+      variants.className = 'variants';
+      const description = [key.toUpperCase()+' · '+base[key]];
+      for (const [mode,symbol] of [['Shift','⇧'],['Alt','⌥']]) {
+        const value = mapping(key,mode);
+        if (!value || value === base[key]) continue;
+        const badge = document.createElement('span');
+        badge.className = 'variant';
+        badge.dataset.layer = mode;
+        const modifier = document.createElement('small');
+        modifier.textContent = symbol;
+        const output = document.createElement('bdi');
+        output.lang = 'ar';
+        output.dir = 'rtl';
+        output.textContent = label(value);
+        badge.append(modifier,output);
+        variants.append(badge);
+        description.push(controls[mode]+' · '+(markNames[value] || value));
+      }
+      button.append(variants);
+      button.setAttribute('aria-label',description.join(', '));
     }
     button.addEventListener('click',event=>{
       if (event.detail > 0) board.focus({preventScroll:true});
@@ -136,6 +181,32 @@ for (const row of ['qwertyuiop','asdfghjkl;','zxcvbnm,/',['Shift','Alt','Space',
     line.append(button); keys.set(key,button);
   }
   board.append(line);
+}
+for (const [mode,layout] of [['Shift',shifted],['Alt',alternate]]) {
+  for (const [key,mark] of Object.entries(layout)) {
+    if (!markNames[mark]) continue;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'key';
+    const shortcut = controls[mode]+' + '+key.toUpperCase();
+    button.title = shortcut;
+    button.setAttribute('aria-label',markNames[mark]+', '+shortcut);
+    const example = document.createElement('span');
+    example.className = 'mark-example';
+    example.lang = 'ar';
+    example.dir = 'rtl';
+    example.textContent = label(mark);
+    const name = document.createElement('span');
+    name.className = 'mark-name';
+    name.textContent = markNames[mark];
+    button.append(example,name);
+    button.addEventListener('click',event=>{
+      if (event.detail > 0) board.focus({preventScroll:true});
+      enter(key,mode);
+    });
+    document.querySelector('#marks').append(button);
+    markButtons.set(mark,button);
+  }
 }
 function fromEvent(event) {
   if (/^Key[A-Z]$/.test(event.code)) return event.code.slice(3).toLowerCase();

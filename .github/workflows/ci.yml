@@ -81,7 +81,7 @@ jobs:
       - run: bash platforms/linux/build.sh
       - name: Install and test the IBus package over D-Bus
         run: |
-          sudo apt-get install -y ./dist/linux/rasmkey_0.1.1_${{ matrix.arch }}.deb
+          sudo apt-get install -y ./dist/linux/rasmkey_0.1.2_${{ matrix.arch }}.deb
           test -x "$(command -v rasmkeysim)"
           cmp simulator/index.html /usr/share/rasmkey/simulator.html
           bash platforms/linux/smoke.sh
