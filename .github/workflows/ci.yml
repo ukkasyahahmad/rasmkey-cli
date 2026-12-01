@@ -1,0 +1,132 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    name: Core on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure the C engine
+        run: cmake -S engine -B build/engine -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+      - name: Build the C engine and tests
+        run: cmake --build build/engine --config Release
+      - name: Test typing behavior
+        run: ctest --test-dir build/engine --build-config Release --output-on-failure
+
+  macos:
+    name: macOS installer (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            arch: arm64
+          - os: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and test the C engine
+        run: |
+          cmake -S engine -B build/engine -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+          cmake --build build/engine --config Release
+          ctest --test-dir build/engine --build-config Release --output-on-failure
+      - run: bash platforms/macos/build.sh
+      - name: Install and verify the macOS package
+        run: |
+          sudo installer -pkg "dist/macos/RasmKey-macOS-${{ matrix.arch }}.pkg" -target /
+          test -x "$(command -v rasmkeysim)"
+          cmp simulator/index.html '/Library/Input Methods/RasmKey.app/Contents/Resources/simulator.html'
+          pkgutil --pkg-info io.github.ukkasyahahmad.rasmkey.installer
+          codesign --verify --strict '/Library/Input Methods/RasmKey.app'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: RasmKey-macOS-${{ matrix.arch }}
+          path: |
+            dist/macos/*.pkg
+            dist/macos/*.zip
+          if-no-files-found: error
+
+  linux:
+    name: Ubuntu IBus package (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            arch: amd64
+          - os: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install IBus development packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libibus-1.0-dev dbus-x11 xvfb xauth
+      - run: bash platforms/linux/build.sh
+      - name: Install and test the IBus package over D-Bus
+        run: |
+          sudo apt-get install -y ./dist/linux/rasmkey_0.1.1_${{ matrix.arch }}.deb
+          test -x "$(command -v rasmkeysim)"
+          cmp simulator/index.html /usr/share/rasmkey/simulator.html
+          bash platforms/linux/smoke.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: RasmKey-Linux-${{ matrix.arch }}
+          path: dist/linux/*.deb
+          if-no-files-found: error
+
+  windows:
+    name: Windows TSF package (x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./platforms/windows/build.ps1
+      - run: ./platforms/windows/smoke.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: RasmKey-Windows-x64
+          path: dist/windows/*.zip
+          if-no-files-found: error
+
+  release:
+    name: Publish installer packages
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [core, macos, linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: RasmKey-*
+          path: release-artifacts
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          mkdir release
+          cp release-artifacts/RasmKey-macOS-arm64/RasmKey-macOS-arm64.pkg release/
+          cp release-artifacts/RasmKey-macOS-x86_64/RasmKey-macOS-x86_64.pkg release/
+          cp release-artifacts/RasmKey-Linux-amd64/rasmkey_*_amd64.deb release/RasmKey-Linux-amd64.deb
+          cp release-artifacts/RasmKey-Linux-arm64/rasmkey_*_arm64.deb release/RasmKey-Linux-arm64.deb
+          cp release-artifacts/RasmKey-Windows-x64/RasmKey-Windows-x64.zip release/
+          cp install.sh install.ps1 release/
+          gh release create "$RELEASE_TAG" --verify-tag --generate-notes release/*

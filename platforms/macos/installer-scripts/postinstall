@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+
+[ "${3:-/}" = "/" ] || exit 0
+console_user=$(/usr/bin/stat -f %Su /dev/console)
+case "$console_user" in
+    ""|root|loginwindow|_mbsetupuser) exit 0 ;;
+esac
+console_uid=$(/usr/bin/id -u "$console_user")
+executable="/Library/Input Methods/RasmKey.app/Contents/MacOS/RasmKey"
+if ! /bin/launchctl asuser "$console_uid" /usr/bin/sudo -u "$console_user" -- \
+    "$executable" --register-input-source; then
+    echo "RasmKey is installed. The input source can be added after signing in again."
+fi

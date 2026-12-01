@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RasmKey Sim · Simulator keyboard Arab</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#143e3b;background:#f7f8f3}
+body{margin:0}
+main,header,footer{max-width:1000px;margin:auto;padding-inline:clamp(12px,4vw,42px)}
+header{display:flex;align-items:center;justify-content:space-between;padding-block:20px;border-bottom:1px solid #d5ded5}
+.brand{font-size:21px;font-weight:720;letter-spacing:-1px;display:flex;align-items:center;gap:10px}
+.logo{background:#123a38;color:#fff4de;border-radius:9px;padding:0 9px;line-height:36px;font-family:serif}
+a{color:inherit;text-underline-offset:4px}
+h1{font-size:clamp(36px,6vw,62px);font-weight:630;letter-spacing:-.055em;line-height:1;margin:0 0 12px}
+.intro{padding-block:clamp(23px,4vw,42px) 22px}
+p{margin:0;line-height:1.5}
+.panel{background:#123a38;color:white;border-radius:19px;padding:20px 24px;display:grid;grid-template-columns:minmax(0,1fr) minmax(115px,25%);gap:20px}
+h2,.caption{font-size:.9rem;font-weight:600;margin:0}
+.sample{font-family:serif;font-size:clamp(40px,6vw,59px);margin:10px 0 0;min-height:76px;max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.sample:empty:before{content:'سلام';color:#8aa8a2;opacity:.75}
+.readout{border-inline-start:1px solid #57736d;padding-inline-start:18px;display:grid;align-content:start;gap:7px}
+#glyph{font:32px serif;color:#d6f1a8}
+#chord{font:600 .85rem ui-monospace,monospace;overflow-wrap:anywhere}
+.tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:21px 0 10px}
+button{font:inherit;cursor:pointer;color:inherit}
+button:focus-visible,a:focus-visible{outline:3px solid #447f08;outline-offset:2px}
+#clear{background:transparent;border:0;text-decoration:underline;text-underline-offset:3px;padding:6px}
+.board{background:#dce4db;border:1px solid #bdcbbf;border-radius:17px;padding:clamp(5px,1.4vw,15px);display:grid;gap:7px}
+.row{display:flex;justify-content:center;gap:clamp(2px,.65vw,8px)}
+.key{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#fffef9;border:1px solid #b6c5b9;border-bottom:3px solid #a4b3a7;border-radius:8px;height:clamp(48px,6.3vw,64px);width:9%;padding:0;touch-action:manipulation}
+.key:hover{background:#eef4df}
+.legend{font:600 .75rem ui-monospace,monospace;color:#4d6660}
+.symbol{font:1.55rem/1.1 serif}
+.control{width:auto;flex:1;background:#f0f3ea;font-size:.87rem;font-weight:600;height:42px}
+.space{flex:3}
+.key.on,.key.last{background:#daf3aa;border-color:#577b44;color:#123a38}
+.key.on{box-shadow:inset 0 0 0 2px #477244}
+.key[aria-disabled=true]{opacity:.45}
+footer{padding-block:14px 25px;font-size:.88rem;color:#52675e;line-height:1.5}
+@media(max-width:530px){.panel{gap:9px;padding:15px}.board{gap:4px}.key{border-radius:5px}.row{gap:2px}.symbol{font-size:1.25rem}.control{font-size:.76rem}.readout{padding-inline-start:10px}}
+</style>
+<header><div class="brand"><span class="logo" aria-hidden="true">ك</span> RasmKey</div><a href="https://github.com/ukkasyahahmad/rasmkey-cli">GitHub</a></header>
+<main>
+<section class="intro"><h1>RasmKey Sim</h1><p>Klik tombol atau ketik dengan keyboard. Coba <strong>S L A M</strong> untuk menulis <span lang="ar">سلام</span>.</p></section>
+<section class="panel" aria-label="Hasil simulasi"><div><h2>Teks Arab</h2><div id="result" class="sample" dir="rtl" lang="ar" aria-live="polite"></div></div>
+<div class="readout" role="status"><span class="caption">Tombol terakhir</span><span id="chord">—</span><span lang="ar" id="glyph"></span></div></section>
+<div class="tools"><h2>Keyboard QWERTY</h2><button id="clear" type="button">Kosongkan teks</button></div>
+<section class="board" aria-label="Keyboard RasmKey" id="board" tabindex="-1"></section>
+</main><footer>Gunakan Shift untuk huruf tambahan dan harakat. Gunakan Option (Mac) atau AltGr untuk tanwin. Di layar, klik pengubah lalu klik hurufnya.</footer>
+<script>
+'use strict';
+const base = Object.fromEntries(Array.from('ابصدإفغهئجكلمنةطقرستؤعوءيز', (letter,i) => [String.fromCharCode(97+i),letter]));
+Object.assign(base,{',':'،',';':'؛','/':'/'});
+const shifted = {...base,a:'َ',c:'ض',d:'ذ',e:'ّ',h:'ح',i:'ِ',k:'خ',o:'ْ',p:'ظ',s:'ش',t:'ث',u:'ُ',x:'أ',y:'ى',',':'<',';':':','/':'؟'};
+const alternate = {a:'ً',i:'ٍ',u:'ٌ',x:'آ'};
+const controls = {Shift:'Shift',Alt:'Option / AltGr',Space:'Spasi',Backspace:'Hapus'};
+const keys = new Map();
+const down = new Set();
+const letters = [];
+const board = document.querySelector('#board');
+const result = document.querySelector('#result');
+let latch = '', last = [];
+function layer() {
+  if (down.has('Alt') || latch === 'Alt') return 'Alt';
+  return down.has('Shift') || latch === 'Shift' ? 'Shift' : '';
+}
+function mapping(key,mode) {
+  return (mode === 'Alt' ? alternate : mode === 'Shift' ? shifted : base)[key];
+}
+function label(value) { return /[\u064b-\u0652]/u.test(value) ? '◌'+value : value; }
+function paint() {
+  const mode = layer();
+  for (const [key,button] of keys) {
+    const value = mapping(key,mode);
+    if (!controls[key]) {
+      button.lastChild.textContent = value ? label(value) : '–';
+      button.setAttribute('aria-label',key.toUpperCase()+' · '+(value ? label(value) : 'Tidak dipetakan'));
+      button.setAttribute('aria-disabled',String(!value));
+    }
+    if (key === 'Shift' || key === 'Alt') button.setAttribute('aria-pressed',String(mode === key));
+    button.classList.toggle('on',down.has(key) || mode === key);
+    button.classList.toggle('last',last.includes(key));
+  }
+}
+function enter(key) {
+  const mode = layer();
+  const value = mapping(key,mode);
+  if (!controls[key] && !value) return;
+  const previous = letters.at(-1);
+  if (key === 'Backspace') {
+    if (previous?.marks.length) previous.marks.pop();
+    else letters.pop();
+  } else if (value && /[\u064b-\u0652]/u.test(value)) {
+    if (previous && /[\u0621-\u064a]/u.test(previous.char) && !previous.marks.includes(value)) {
+      if (value !== 'ّ') previous.marks = previous.marks.filter(mark => mark === 'ّ');
+      previous.marks.push(value);
+    }
+  } else {
+    letters.push({char:key === 'Space' ? ' ' : value,marks:[]});
+  }
+  result.textContent = letters.map(({char,marks})=>char+[...marks].sort().join('')).join('');
+  result.scrollTop = result.scrollHeight;
+  last = [key];
+  if (mode && value) last.push(mode);
+  document.querySelector('#chord').textContent = (mode && value ? controls[mode]+' + ' : '')+(controls[key] || key.toUpperCase());
+  document.querySelector('#glyph').textContent = value ? label(value) : key === 'Space' ? '␣' : '⌫';
+  latch = '';
+  paint();
+}
+for (const row of ['qwertyuiop','asdfghjkl;','zxcvbnm,/',['Shift','Alt','Space','Backspace']]) {
+  const line = document.createElement('div');
+  line.className = 'row';
+  for (const key of row) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'key';
+    if (controls[key]) {
+      button.classList.add('control');
+      if (key === 'Space') button.classList.add('space');
+      button.textContent = controls[key];
+    } else {
+      const latin = document.createElement('span'), arabic = document.createElement('span');
+      latin.className = 'legend'; latin.textContent = key.toUpperCase();
+      arabic.className = 'symbol'; arabic.lang = 'ar';
+      button.append(latin,arabic);
+    }
+    button.addEventListener('click',event=>{
+      if (event.detail > 0) board.focus({preventScroll:true});
+      if (key === 'Shift' || key === 'Alt') {
+        latch = latch === key ? '' : key;
+        last = [];
+        paint();
+      } else enter(key);
+    });
+    line.append(button); keys.set(key,button);
+  }
+  board.append(line);
+}
+function fromEvent(event) {
+  if (/^Key[A-Z]$/.test(event.code)) return event.code.slice(3).toLowerCase();
+  if (event.key === 'Shift') return 'Shift';
+  if (event.key === 'AltGraph' || event.key === 'Alt') return 'Alt';
+  return {Semicolon:';',Comma:',',Slash:'/',Space:'Space',Backspace:'Backspace'}[event.code];
+}
+document.addEventListener('keydown',event=>{
+  const key = fromEvent(event);
+  if (!key || event.isComposing || event.metaKey || (event.ctrlKey && !event.getModifierState('AltGraph'))) return;
+  if (key === 'Space' && event.target.closest('button,a')) return;
+  if (key === 'Shift' || key === 'Alt') { down.add(key); paint(); return; }
+  if (event.shiftKey) down.add('Shift');
+  if (event.altKey) down.add('Alt');
+  if (!controls[key] && !mapping(key,layer())) return;
+  event.preventDefault(); down.add(key); enter(key);
+});
+document.addEventListener('keyup',event=>{down.delete(fromEvent(event)); paint();});
+window.addEventListener('blur',()=>{down.clear(); paint();});
+document.querySelector('#clear').addEventListener('click',()=>{
+  letters.length = 0; result.textContent = ''; last = []; latch = '';
+  document.querySelector('#chord').textContent = '—'; document.querySelector('#glyph').textContent = ''; paint();
+});
+paint();
+</script>
+</html>

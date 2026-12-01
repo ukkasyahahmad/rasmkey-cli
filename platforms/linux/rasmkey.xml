@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component>
+    <name>org.freedesktop.IBus.RasmKey</name>
+    <description>RasmKey phonetic Arabic input method</description>
+    <exec>/usr/libexec/rasmkey-ibus --ibus</exec>
+    <version>0.1.1</version>
+    <author>RasmKey contributors</author>
+    <license>MIT</license>
+    <homepage>https://github.com/ukkasyahahmad/rasmkey-cli</homepage>
+    <engines>
+        <engine>
+            <name>rasmkey</name>
+            <longname>RasmKey</longname>
+            <description>Standard Arabic on a Latin QWERTY keyboard</description>
+            <language>ar</language>
+            <license>MIT</license>
+            <icon>/usr/share/rasmkey/app-icon.png</icon>
+            <layout>us</layout>
+            <layout_option>lv3:ralt_switch</layout_option>
+            <symbol>ك</symbol>
+        </engine>
+    </engines>
+</component>
